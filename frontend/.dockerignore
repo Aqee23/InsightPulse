@@ -1,0 +1,8 @@
+# Exclude local install/build artifacts and secrets from the build context.
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.git/
+*.md

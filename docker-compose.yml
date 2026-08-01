@@ -1,0 +1,36 @@
+# Development infrastructure for InsightPulse.
+#
+#   Start Postgres : docker compose up -d --wait
+#   Status         : docker compose ps
+#   Stop           : docker compose down
+#   Reset all data : docker compose down -v
+#
+# (The backend and frontend services will be added in Module 2's Docker step.)
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: insightpulse_db
+    restart: unless-stopped
+    environment:
+      # NOTE: these must match backend/.env (POSTGRES_* values).
+      POSTGRES_USER: insightpulse
+      POSTGRES_PASSWORD: insightpulse
+      POSTGRES_DB: insightpulse
+    ports:
+      # host:container — backend reaches it at localhost:5433.
+      # Host port is 5433 (not 5432) to avoid clashing with other local Postgres
+      # instances; the container still listens on 5432 internally.
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Any *.sql / *.sh here runs once on first boot (e.g. enabling extensions).
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U insightpulse -d insightpulse"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:

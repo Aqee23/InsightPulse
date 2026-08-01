@@ -1,0 +1,30 @@
+# Runtime dependencies (production).
+# Install: pip install -r requirements.txt
+
+# Web framework + ASGI server
+fastapi==0.139.2
+uvicorn[standard]==0.51.0
+
+# Outbound HTTP client for live social-data vendors (Apify/RapidAPI/...).
+# Already present transitively (Starlette TestClient); pinned here as a direct
+# runtime dependency now that application code uses it.
+httpx==0.28.1
+
+# Database: ORM + migrations + PostgreSQL driver
+sqlalchemy==2.0.51
+alembic==1.18.5
+psycopg[binary]==3.3.4
+
+# Configuration from environment variables
+pydantic-settings==2.14.2
+python-dotenv==1.2.2
+
+# Security: password hashing
+# bcrypt is pinned to 4.0.1 for clean compatibility with passlib 1.7.4
+# (passlib 1.7.4 emits a harmless version-read warning with bcrypt >= 4.1).
+passlib==1.7.4
+bcrypt==4.0.1
+pyjwt==2.13.0
+
+# Validation
+email-validator==2.3.0

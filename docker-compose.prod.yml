@@ -1,0 +1,72 @@
+# Production stack for InsightPulse: Postgres + backend (FastAPI/uvicorn) +
+# frontend (nginx serving the SPA and proxying /api to the backend).
+#
+# The dev docker-compose.yml (Postgres only) is unchanged; this is a separate
+# production file with its own database volume.
+#
+#   1. Copy and fill secrets:   cp .env.prod.example .env   (then edit)
+#   2. Build + start:           docker compose -f docker-compose.prod.yml up -d --build
+#   3. Logs:                    docker compose -f docker-compose.prod.yml logs -f
+#   4. Stop:                    docker compose -f docker-compose.prod.yml down
+#
+# Required secrets (no defaults — compose refuses to start without them):
+#   POSTGRES_PASSWORD, JWT_SECRET_KEY (>= 32 chars, enforced again at boot).
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-insightpulse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-insightpulse}
+    volumes:
+      - pgdata_prod:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-insightpulse} -d ${POSTGRES_DB:-insightpulse}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: production
+      POSTGRES_USER: ${POSTGRES_USER:-insightpulse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-insightpulse}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in .env (>= 32 chars)}
+      # Same-origin frontend (nginx proxy) needs no CORS; set explicit origins
+      # only if the SPA is served from a different host.
+      BACKEND_CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:-}
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+    # Not published to the host — only the frontend (same network) reaches it.
+    expose:
+      - "8010"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8010/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-80}:80"
+
+volumes:
+  pgdata_prod:
